@@ -1,0 +1,54 @@
+{
+  "language": "Python 3.11+ / HTML / CSS / JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "build_command": "python3 -m compileall -q inodeatlas && python3 -m inodeatlas --help",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "collect",
+      "command": "python3 -m inodeatlas.verify collect"
+    },
+    {
+      "workflow_id": "import",
+      "command": "python3 -m inodeatlas.verify import"
+    },
+    {
+      "workflow_id": "demo",
+      "command": "python3 -m inodeatlas.verify demo"
+    },
+    {
+      "workflow_id": "browse",
+      "command": "python3 -m inodeatlas.verify browse"
+    },
+    {
+      "workflow_id": "rank",
+      "command": "python3 -m inodeatlas.verify rank"
+    },
+    {
+      "workflow_id": "trace",
+      "command": "python3 -m inodeatlas.verify trace"
+    },
+    {
+      "workflow_id": "plan",
+      "command": "python3 -m inodeatlas.verify plan"
+    },
+    {
+      "workflow_id": "contrast",
+      "command": "python3 -m inodeatlas.verify contrast"
+    },
+    {
+      "workflow_id": "receipt",
+      "command": "python3 -m inodeatlas.verify receipt"
+    },
+    {
+      "workflow_id": "transfer",
+      "command": "python3 -m inodeatlas.verify transfer"
+    }
+  ]
+}

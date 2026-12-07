@@ -1,0 +1,318 @@
+{
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "commands",
+      "paths": [
+        "inodeatlas/commands.py",
+        "inodeatlas/__main__.py"
+      ],
+      "responsibility": "从明确的 CLI 参数读取采集范围或离线证据"
+    },
+    {
+      "id": "scanner",
+      "paths": [
+        "inodeatlas/scanner.py",
+        "inodeatlas/directory.py",
+        "inodeatlas/observation.py"
+      ],
+      "responsibility": "拥有描述符遍历、同设备约束和元数据观测记录"
+    },
+    {
+      "id": "evidence",
+      "paths": [
+        "inodeatlas/capture.py",
+        "inodeatlas/topology.py",
+        "inodeatlas/encoding.py",
+        "inodeatlas/fields.py",
+        "inodeatlas/faults.py"
+      ],
+      "responsibility": "拥有格式版本、摘要、规范编码及拓扑有效性"
+    },
+    {
+      "id": "coverage",
+      "paths": [
+        "inodeatlas/scope.py",
+        "inodeatlas/coverage.py"
+      ],
+      "responsibility": "拥有相对路径关系和可传播的缺口证据"
+    },
+    {
+      "id": "catalog",
+      "paths": [
+        "inodeatlas/catalog.py"
+      ],
+      "responsibility": "拥有发布、幂等收取、冻结原文和历史顺序"
+    },
+    {
+      "id": "inventory",
+      "paths": [
+        "inodeatlas/index.py",
+        "inodeatlas/inodebook.py",
+        "inodeatlas/paths.py"
+      ],
+      "responsibility": "从单份采集合并 inode 和目录项，并解释链接差额"
+    },
+    {
+      "id": "metrics",
+      "paths": [
+        "inodeatlas/footprint.py",
+        "inodeatlas/ranking.py"
+      ],
+      "responsibility": "计算三种口径和各直接子目录的独立排序"
+    },
+    {
+      "id": "reclaim",
+      "paths": [
+        "inodeatlas/reclaim.py"
+      ],
+      "responsibility": "在目录并集上分类 inode 及候选字节"
+    },
+    {
+      "id": "drift",
+      "paths": [
+        "inodeatlas/drift.py"
+      ],
+      "responsibility": "判断采集可比性并计算路径和字节差异"
+    },
+    {
+      "id": "exports",
+      "paths": [
+        "inodeatlas/exports.py"
+      ],
+      "responsibility": "组装范围的可携带审阅证据"
+    },
+    {
+      "id": "examples",
+      "paths": [
+        "inodeatlas/samples.py"
+      ],
+      "responsibility": "提供带跨目录链接和缺口的可重现演示"
+    },
+    {
+      "id": "desk",
+      "paths": [
+        "inodeatlas/service.py",
+        "inodeatlas/httpd.py",
+        "inodeatlas/transport.py",
+        "inodeatlas/webassets.py"
+      ],
+      "responsibility": "组织只读计算和受限的证据登记入口"
+    },
+    {
+      "id": "browser",
+      "paths": [
+        "inodeatlas/web/pages/desk.html",
+        "inodeatlas/web/pages/overview.html",
+        "inodeatlas/web/pages/planning.html",
+        "inodeatlas/web/pages/comparison.html",
+        "inodeatlas/web/static/desk.js",
+        "inodeatlas/web/static/desk.css",
+        "inodeatlas/web/static/widgets.js",
+        "inodeatlas/web/static/link-table.js",
+        "inodeatlas/web/static/requests.js"
+      ],
+      "responsibility": "呈现目录指标、可选范围、链接和两次采集差分"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "collect",
+      "name": "本机采集",
+      "entry": "python3 -m inodeatlas collect",
+      "module_ids": [
+        "commands",
+        "scanner",
+        "coverage",
+        "evidence"
+      ],
+      "steps": [
+        "限定根和条目预算",
+        "逐级记录元数据并验证拓扑"
+      ],
+      "success": "硬链接相同身份，符号链接不下钻",
+      "failure": "深度截断输出缺口",
+      "verification": "python3 -m inodeatlas.verify collect"
+    },
+    {
+      "id": "import",
+      "name": "证据登记",
+      "entry": "POST /api/captures",
+      "module_ids": [
+        "desk",
+        "evidence",
+        "catalog"
+      ],
+      "steps": [
+        "验证格式和根拓扑",
+        "用规范摘要一次登记"
+      ],
+      "success": "相同清单保留原编号",
+      "failure": "畸形根拒绝且原历史不变",
+      "verification": "python3 -m inodeatlas.verify import"
+    },
+    {
+      "id": "demo",
+      "name": "装载演示",
+      "entry": "POST /api/demo",
+      "module_ids": [
+        "desk",
+        "examples",
+        "evidence",
+        "catalog",
+        "browser"
+      ],
+      "steps": [
+        "生成两份固定时点证据",
+        "原子登记后由工作台读取"
+      ],
+      "success": "两份证据有相同来源和独立时点",
+      "failure": "再次装载返回相同编号",
+      "verification": "python3 -m inodeatlas.verify demo"
+    },
+    {
+      "id": "browse",
+      "name": "目录口径",
+      "entry": "GET /api/footprint",
+      "module_ids": [
+        "desk",
+        "inventory",
+        "metrics",
+        "coverage",
+        "reclaim"
+      ],
+      "steps": [
+        "校验目录",
+        "各 inode 汇总路径量、分配与排他"
+      ],
+      "success": "逻辑量与分配量可以不同",
+      "failure": "其他设备不能作为用量范围",
+      "verification": "python3 -m inodeatlas.verify browse"
+    },
+    {
+      "id": "rank",
+      "name": "子目录排序",
+      "entry": "GET /api/footprint 的 children",
+      "module_ids": [
+        "desk",
+        "inventory",
+        "metrics",
+        "coverage",
+        "reclaim"
+      ],
+      "steps": [
+        "定位各直接子目录",
+        "按排他量和路径稳定排序"
+      ],
+      "success": "共享分配留在各自独立口径",
+      "failure": "设备边界不进候选树",
+      "verification": "python3 -m inodeatlas.verify rank"
+    },
+    {
+      "id": "trace",
+      "name": "硬链接追踪",
+      "entry": "GET /api/trace",
+      "module_ids": [
+        "desk",
+        "catalog",
+        "inventory"
+      ],
+      "steps": [
+        "查找同设备普通文件",
+        "用 inode 反查并统计缺名"
+      ],
+      "success": "根外或遗漏链接可见于差额",
+      "failure": "符号链接不进入硬链接报表",
+      "verification": "python3 -m inodeatlas.verify trace"
+    },
+    {
+      "id": "plan",
+      "name": "联合清理试算",
+      "entry": "POST /api/reclaim",
+      "module_ids": [
+        "desk",
+        "coverage",
+        "inventory",
+        "reclaim"
+      ],
+      "steps": [
+        "目录取并集",
+        "按全组覆盖和缺口归类"
+      ],
+      "success": "联合选择解锁单枝不可计的组",
+      "failure": "重叠去重，保留链接给出原因",
+      "verification": "python3 -m inodeatlas.verify plan"
+    },
+    {
+      "id": "contrast",
+      "name": "历史差分",
+      "entry": "GET /api/contrast",
+      "module_ids": [
+        "desk",
+        "catalog",
+        "drift",
+        "inventory",
+        "metrics"
+      ],
+      "steps": [
+        "确认同来源",
+        "分别计算路径变化和度量差"
+      ],
+      "success": "路径变化和去重分配变化并列",
+      "failure": "拒绝不同来源，标注部分观测",
+      "verification": "python3 -m inodeatlas.verify contrast"
+    },
+    {
+      "id": "receipt",
+      "name": "范围审阅",
+      "entry": "GET /api/receipt",
+      "module_ids": [
+        "desk",
+        "inventory",
+        "exports",
+        "metrics",
+        "reclaim"
+      ],
+      "steps": [
+        "固定采集和范围",
+        "带同组路径证据与度量"
+      ],
+      "success": "导出能复核排他量",
+      "failure": "不接受无效目录或采集编号",
+      "verification": "python3 -m inodeatlas.verify receipt"
+    },
+    {
+      "id": "transfer",
+      "name": "离线证据交接",
+      "entry": "GET /api/evidence 后运行 ingest",
+      "module_ids": [
+        "desk",
+        "evidence",
+        "catalog",
+        "commands"
+      ],
+      "steps": [
+        "按冻结原文导出",
+        "在独立目录重新导入"
+      ],
+      "success": "接收方得到同一编号",
+      "failure": "无效原文不得发布",
+      "verification": "python3 -m inodeatlas.verify transfer"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "resource_lifecycle",
+      "error_propagation",
+      "versioning_audit",
+      "export_freeze",
+      "ranking_reorder",
+      "time_semantics",
+      "capacity",
+      "idempotency",
+      "policy_rules",
+      "lineage",
+      "batch_transaction"
+    ]
+  }
+}

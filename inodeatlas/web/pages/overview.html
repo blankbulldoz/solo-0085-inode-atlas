@@ -1,0 +1,12 @@
+<section class="panel" aria-labelledby="overview-title">
+  <div class="panel-head"><div><h2 id="overview-title">目录用量</h2><p id="origin"></p></div><a id="export">导出采集 ↗</a></div>
+  <div class="scope-line"><label for="scope">目录范围</label><select id="scope"></select><a id="receipt">范围审阅单 ↗</a></div>
+  <div class="metrics">
+    <div><span>逐路径逻辑量</span><strong id="logical">—</strong></div>
+    <div><span>已观测分配量</span><strong id="allocated">—</strong></div>
+    <div><span>排他候选量</span><strong id="exclusive">—</strong></div>
+  </div>
+  <p class="coverage" id="coverage"></p>
+  <div class="table-scroll"><table><caption>直接子目录</caption><thead><tr><th scope="col">目录</th><th scope="col">逻辑量</th><th scope="col">分配量</th><th scope="col">排他量</th><th scope="col">证据</th></tr></thead><tbody id="children"></tbody></table></div>
+  <div class="trace"><h3>普通文件的链接追踪</h3><label for="trace-file">当前目录的文件</label><select id="trace-file"></select><div id="trace-view" aria-live="polite"></div></div>
+</section>

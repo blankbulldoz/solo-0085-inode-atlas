@@ -1,0 +1,2680 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "基础设施",
+  "project_subdirection": "存储相关",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "质量保障",
+    "泛Agent需求"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "候选规划、inode 反查、可交换证据与真实采集入口足以连接现场复核、打开引用核对等独立结果",
+      "source_anchors": [
+        "inodeatlas/reclaim.py",
+        "inodeatlas/index.py",
+        "inodeatlas/scanner.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "常规路径及必要失败验证通过，未确认满足困难级的真实缺陷",
+      "source_anchors": [
+        "inodeatlas/service.py",
+        "inodeatlas/scanner.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "目录关联在拓扑、覆盖和排序各自具体消费，可考核路径语义提炼及外部行为保持",
+      "source_anchors": [
+        "inodeatlas/scope.py",
+        "inodeatlas/footprint.py",
+        "inodeatlas/capture.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "试算、历史差分和覆盖视图均已上线，分别存在保留范围、身份连续性和可核查缺口边界",
+      "source_anchors": [
+        "inodeatlas/drift.py",
+        "inodeatlas/footprint.py",
+        "inodeatlas/reclaim.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "当前只用标准库和 SQLite，格式 1 是实际合同，但未发现独立且具体的在用升级目标",
+      "source_anchors": [
+        "inodeatlas/catalog.py",
+        "inodeatlas/capture.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "真实硬链接、稀疏文件和外部链接差额可对照目录试算，正式回归验证尚未建立",
+      "source_anchors": [
+        "inodeatlas/scanner.py",
+        "inodeatlas/reclaim.py",
+        "inodeatlas/footprint.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "规格、运行说明和格式约定已随基线交付，此批未确认具备独立困难度的维护产物",
+      "source_anchors": [
+        "inodeatlas/capture.py",
+        "inodeatlas/commands.py",
+        "README.md"
+      ]
+    },
+    "技术讨论": {
+      "status": "unsupported",
+      "reason": "已有组冲突可用于分析，但此批工程题已覆盖跨时点身份取舍，未为分析共用名额保留独立问题",
+      "source_anchors": [
+        "inodeatlas/drift.py",
+        "inodeatlas/index.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "unsupported",
+      "reason": "现有示例会解释预期缺口，暂无独立现场故障记录供定位原因与影响",
+      "source_anchors": [
+        "inodeatlas/drift.py",
+        "inodeatlas/scope.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "产品当前约定单机环回服务和离线导入，此批无实际生产部署、升级窗口或运维拓扑约束",
+      "source_anchors": [
+        "inodeatlas/service.py",
+        "inodeatlas/catalog.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "supported",
+      "reason": "可用生产演示证据和试算接口生成仅用于本轮清理决策的离线选择材料",
+      "source_anchors": [
+        "inodeatlas/samples.py",
+        "inodeatlas/reclaim.py",
+        "inodeatlas/exports.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {
+      "功能开发": 15,
+      "代码重构": 15,
+      "功能优化": 15,
+      "质量保障": 15,
+      "泛Agent需求": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "capture",
+      "label": "采集证据",
+      "relations": [
+        "目录项及缺口都从属于采集"
+      ],
+      "invariants": [
+        "规范 JSON 摘要标识冻结内容"
+      ]
+    },
+    {
+      "id": "entry",
+      "label": "目录项",
+      "relations": [
+        "根树通过父目录关系连接"
+      ],
+      "invariants": [
+        "路径在单个采集中唯一"
+      ]
+    },
+    {
+      "id": "group",
+      "label": "inode 组",
+      "relations": [
+        "同设备普通文件目录项按 inode 聚集"
+      ],
+      "invariants": [
+        "组内分配量一次计入"
+      ]
+    },
+    {
+      "id": "gap",
+      "label": "采集缺口",
+      "relations": [
+        "缺口指向条目或其已知直接父级"
+      ],
+      "invariants": [
+        "设备边界与阻断缺口分别解释"
+      ]
+    },
+    {
+      "id": "scope",
+      "label": "目录范围",
+      "relations": [
+        "范围对应同设备目录"
+      ],
+      "invariants": [
+        "祖先关系按路径分段而非裸前缀"
+      ]
+    },
+    {
+      "id": "selection",
+      "label": "联合选择",
+      "relations": [
+        "连接多个范围与组在各范围的路径"
+      ],
+      "invariants": [
+        "已包含的子范围可归并"
+      ]
+    },
+    {
+      "id": "assessment",
+      "label": "清理估计",
+      "relations": [
+        "每组映射一项类别与分配量"
+      ],
+      "invariants": [
+        "候选必须覆盖已声明的全部链接"
+      ]
+    },
+    {
+      "id": "contrast",
+      "label": "双采集差分",
+      "relations": [
+        "连接两份同源且时间正序采集"
+      ],
+      "invariants": [
+        "各采集分别去重，不跨时点合并 inode"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "范围审阅单",
+      "relations": [
+        "冻结采集标识、边界与结果"
+      ],
+      "invariants": [
+        "范围外已知链接在审阅单中可追溯"
+      ]
+    },
+    {
+      "id": "metric",
+      "label": "目录空间度量",
+      "relations": [
+        "路径及 inode 证据推导不同口径"
+      ],
+      "invariants": [
+        "逻辑、分配、排他口径独立"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "capture",
+      "states": [
+        "received",
+        "validated",
+        "published",
+        "rejected"
+      ],
+      "transitions": [
+        "received->validated",
+        "received->rejected",
+        "validated->published"
+      ],
+      "invariants": [
+        "校验通过后才发布，不覆盖原证据"
+      ]
+    },
+    {
+      "subject": "entry",
+      "states": [
+        "listed",
+        "observed",
+        "excluded",
+        "gap"
+      ],
+      "transitions": [
+        "listed->observed",
+        "listed->gap",
+        "listed->excluded"
+      ],
+      "invariants": [
+        "不跟随符号链接，不穿过设备边界"
+      ]
+    },
+    {
+      "subject": "selection",
+      "states": [
+        "raw",
+        "normalized",
+        "evaluated",
+        "invalid"
+      ],
+      "transitions": [
+        "raw->normalized",
+        "raw->invalid",
+        "normalized->evaluated"
+      ],
+      "invariants": [
+        "只有同设备有效目录可归并进试算"
+      ]
+    },
+    {
+      "subject": "contrast",
+      "states": [
+        "requested",
+        "comparable",
+        "rejected",
+        "full",
+        "partial"
+      ],
+      "transitions": [
+        "requested->comparable",
+        "requested->rejected",
+        "comparable->full",
+        "comparable->partial"
+      ],
+      "invariants": [
+        "不可比来源不生成数值差分"
+      ]
+    },
+    {
+      "subject": "receipt",
+      "states": [
+        "requested",
+        "validated",
+        "exported",
+        "rejected"
+      ],
+      "transitions": [
+        "requested->validated",
+        "requested->rejected",
+        "validated->exported"
+      ],
+      "invariants": [
+        "范围审阅始终绑定明确采集编号"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "scanner",
+      "occupied_by": [
+        "拥有描述符遍历、同设备约束和元数据观测记录"
+      ],
+      "available": true
+    },
+    {
+      "family": "evidence",
+      "occupied_by": [
+        "拥有格式版本、摘要、规范编码及拓扑有效性"
+      ],
+      "available": true
+    },
+    {
+      "family": "coverage",
+      "occupied_by": [
+        "拥有相对路径关系和可传播的缺口证据"
+      ],
+      "available": true
+    },
+    {
+      "family": "catalog",
+      "occupied_by": [
+        "拥有发布、幂等收取、冻结原文和历史顺序"
+      ],
+      "available": true
+    },
+    {
+      "family": "inventory",
+      "occupied_by": [
+        "从单份采集合并 inode 和目录项，并解释链接差额"
+      ],
+      "available": true
+    },
+    {
+      "family": "metrics",
+      "occupied_by": [
+        "计算三种口径和各直接子目录的独立排序"
+      ],
+      "available": true
+    },
+    {
+      "family": "reclaim",
+      "occupied_by": [
+        "在目录并集上分类 inode 及候选字节"
+      ],
+      "available": true
+    },
+    {
+      "family": "drift",
+      "occupied_by": [
+        "判断采集可比性并计算路径和字节差异"
+      ],
+      "available": true
+    },
+    {
+      "family": "exports",
+      "occupied_by": [
+        "组装范围的可携带审阅证据"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "same-device",
+      "anchor": "inodeatlas/scanner.py::observe",
+      "entry": "python3 -m inodeatlas collect",
+      "distinct_outcome": "设备边界缺口",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "descriptor",
+      "anchor": "inodeatlas/directory.py::signature",
+      "entry": "python3 -m inodeatlas collect",
+      "distinct_outcome": "changed 缺口",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "truncation",
+      "anchor": "inodeatlas/scanner.py::observe",
+      "entry": "python3 -m inodeatlas collect",
+      "distinct_outcome": "depth_limit 与后代不出现",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "bounded-rows",
+      "anchor": "inodeatlas/scanner.py::observe",
+      "entry": "python3 -m inodeatlas collect",
+      "distinct_outcome": "entry_limit 出现在被截断的目录",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "strict-tree",
+      "anchor": "inodeatlas/topology.py::validate_tree",
+      "entry": "POST /api/captures",
+      "distinct_outcome": "无根或父级不是目录则拒绝",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "replayable-id",
+      "anchor": "inodeatlas/catalog.py::publish",
+      "entry": "POST /api/captures",
+      "distinct_outcome": "重复提交 created 为 false",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "window",
+      "anchor": "inodeatlas/capture.py::parse_capture",
+      "entry": "POST /api/captures",
+      "distinct_outcome": "结束早于开始直接拒绝",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "history",
+      "anchor": "inodeatlas/catalog.py::history",
+      "entry": "POST /api/demo",
+      "distinct_outcome": "历史按结束时间显示",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "sparse",
+      "anchor": "inodeatlas/footprint.py::tally",
+      "entry": "GET /api/footprint",
+      "distinct_outcome": "retained 的稀疏文件口径对照",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "smallest-observation",
+      "anchor": "inodeatlas/inodebook.py::build_book",
+      "entry": "GET /api/footprint",
+      "distinct_outcome": "冲突计数单列、排他为零",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "branch-ranking",
+      "anchor": "inodeatlas/ranking.py::rank_children",
+      "entry": "GET /api/footprint 的 children",
+      "distinct_outcome": "根据排他量排序",
+      "mechanism": "ranking_reorder"
+    },
+    {
+      "id": "foreign-name",
+      "anchor": "inodeatlas/inodebook.py::group_evidence",
+      "entry": "GET /api/trace",
+      "distinct_outcome": "链接差额及全组证据",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "neighbor-sets",
+      "anchor": "inodeatlas/scope.py::normalize",
+      "entry": "POST /api/reclaim",
+      "distinct_outcome": "输出规范选中范围",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "last-name",
+      "anchor": "inodeatlas/reclaim.py::estimate",
+      "entry": "POST /api/reclaim",
+      "distinct_outcome": "联合范围候选大于部分范围",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "gap-reach",
+      "anchor": "inodeatlas/coverage.py::covering",
+      "entry": "POST /api/reclaim",
+      "distinct_outcome": "计划中带相交证据",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "path-change",
+      "anchor": "inodeatlas/drift.py::compare",
+      "entry": "GET /api/contrast",
+      "distinct_outcome": "新增、移除和修改逐路径呈现",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "uncertain-change",
+      "anchor": "inodeatlas/drift.py::compare",
+      "entry": "GET /api/contrast",
+      "distinct_outcome": "部分观测差分仍保留数字",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "bound-receipt",
+      "anchor": "inodeatlas/exports.py::scope_receipt",
+      "entry": "GET /api/receipt",
+      "distinct_outcome": "下载文件可独立检查该范围",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "same-wire",
+      "anchor": "inodeatlas/catalog.py::raw",
+      "entry": "GET /api/evidence 后运行 ingest",
+      "distinct_outcome": "新目录得到原证据 ID",
+      "mechanism": "export_freeze"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "collect",
+      "description": "折中扫描深度与可声明的覆盖",
+      "observable_failure": "截断范围不再能宣称完整"
+    },
+    {
+      "workflow_id": "import",
+      "description": "原文细节与规范标识须稳定",
+      "observable_failure": "历史不应出现重复或半份清单"
+    },
+    {
+      "workflow_id": "demo",
+      "description": "一次性发布两份参照以支持可重做演示",
+      "observable_failure": "装载重试不得产生多次历史"
+    },
+    {
+      "workflow_id": "browse",
+      "description": "用全清单 inode 校对单个子树",
+      "observable_failure": "子树重复路径不能放大分配量"
+    },
+    {
+      "workflow_id": "rank",
+      "description": "排序适合定位排他量，跨枝分配不能相加",
+      "observable_failure": "两个目录的相同 inode 仍只占一份联合分配"
+    },
+    {
+      "workflow_id": "trace",
+      "description": "路径观测可能少于全局链接数",
+      "observable_failure": "差额不能当成已观察到的名字"
+    },
+    {
+      "workflow_id": "plan",
+      "description": "逐目录排他量无法表示联合释放",
+      "observable_failure": "重复选择不能多算，遗留链接阻断"
+    },
+    {
+      "workflow_id": "contrast",
+      "description": "路径事实和计量事实需要保留各自证据",
+      "observable_failure": "路径消失不能直接推导释放字节"
+    },
+    {
+      "workflow_id": "receipt",
+      "description": "范围文件需要带入跨范围反证",
+      "observable_failure": "省略同 inode 的范围外路径会损失核查依据"
+    },
+    {
+      "workflow_id": "transfer",
+      "description": "交换原始采集事实和本地派生审阅用途不同",
+      "observable_failure": "跨目录复核要能确认同一份采集证据"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "1-same-device",
+      "task_type": "功能开发",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "设备边界",
+      "invariant": "跨设备条目保留边界但无子孙",
+      "observable": "设备边界缺口",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "extension_seam_id": "same-device"
+    },
+    {
+      "id": "1-descriptor",
+      "task_type": "功能开发",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "目录描述符就绪",
+      "invariant": "目录前后元数据矛盾时保留变化见证",
+      "observable": "changed 缺口",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "inodeatlas/directory.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/directory.py"
+        ],
+        "functions": [
+          "signature"
+        ]
+      },
+      "extension_seam_id": "descriptor"
+    },
+    {
+      "id": "1-truncation",
+      "task_type": "功能开发",
+      "capability_family": "scanner",
+      "subject": "gap",
+      "state": "扫描深度截断",
+      "invariant": "已观测目录可作为缺口前缀",
+      "observable": "depth_limit 与后代不出现",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "extension_seam_id": "truncation"
+    },
+    {
+      "id": "1-bounded-rows",
+      "task_type": "功能开发",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "扫描预算耗尽",
+      "invariant": "剩余范围用明确缺口表达",
+      "observable": "entry_limit 出现在被截断的目录",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "extension_seam_id": "bounded-rows"
+    },
+    {
+      "id": "1-strict-tree",
+      "task_type": "功能开发",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "等待采集拓扑校验",
+      "invariant": "后代必须能追至同设备根",
+      "observable": "无根或父级不是目录则拒绝",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/topology.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/topology.py"
+        ],
+        "functions": [
+          "validate_tree"
+        ]
+      },
+      "extension_seam_id": "strict-tree"
+    },
+    {
+      "id": "1-replayable-id",
+      "task_type": "功能开发",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "原文登记",
+      "invariant": "规范内容相同导出编号不变",
+      "observable": "重复提交 created 为 false",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "extension_seam_id": "replayable-id"
+    },
+    {
+      "id": "1-window",
+      "task_type": "功能开发",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "时间窗口有效",
+      "invariant": "起止时间按 UTC 统一解释",
+      "observable": "结束早于开始直接拒绝",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/capture.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/capture.py"
+        ],
+        "functions": [
+          "parse_capture"
+        ]
+      },
+      "extension_seam_id": "window"
+    },
+    {
+      "id": "1-history",
+      "task_type": "功能开发",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "演示原子发布",
+      "invariant": "一份来源里可选旧与新证据",
+      "observable": "历史按结束时间显示",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      },
+      "extension_seam_id": "history"
+    },
+    {
+      "id": "1-sparse",
+      "task_type": "功能开发",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "同目录读取逻辑与分配",
+      "invariant": "逻辑长可显著超过实际观察的分配",
+      "observable": "retained 的稀疏文件口径对照",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/footprint.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/footprint.py"
+        ],
+        "functions": [
+          "tally"
+        ]
+      },
+      "extension_seam_id": "sparse"
+    },
+    {
+      "id": "1-smallest-observation",
+      "task_type": "功能开发",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "组证据冲突",
+      "invariant": "组以最小观测做分配展示",
+      "observable": "冲突计数单列、排他为零",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "build_book"
+        ]
+      },
+      "extension_seam_id": "smallest-observation"
+    },
+    {
+      "id": "1-branch-ranking",
+      "task_type": "功能开发",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "直接子目录浏览",
+      "invariant": "各子树各自判定排他",
+      "observable": "根据排他量排序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "inodeatlas/ranking.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/ranking.py"
+        ],
+        "functions": [
+          "rank_children"
+        ]
+      },
+      "extension_seam_id": "branch-ranking"
+    },
+    {
+      "id": "1-foreign-name",
+      "task_type": "功能开发",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "有未观测硬链接",
+      "invariant": "不能把差额当作已观察的真实路径",
+      "observable": "链接差额及全组证据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "group_evidence"
+        ]
+      },
+      "extension_seam_id": "foreign-name"
+    },
+    {
+      "id": "1-neighbor-sets",
+      "task_type": "功能开发",
+      "capability_family": "coverage",
+      "subject": "selection",
+      "state": "重复与祖先范围重叠",
+      "invariant": "重叠不能抬高路径覆盖",
+      "observable": "输出规范选中范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scope.py"
+        ],
+        "functions": [
+          "normalize"
+        ]
+      },
+      "extension_seam_id": "neighbor-sets"
+    },
+    {
+      "id": "1-last-name",
+      "task_type": "功能开发",
+      "capability_family": "reclaim",
+      "subject": "assessment",
+      "state": "多个分枝合选",
+      "invariant": "最后一个已知链接决定候选状态",
+      "observable": "联合范围候选大于部分范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/reclaim.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/reclaim.py"
+        ],
+        "functions": [
+          "estimate"
+        ]
+      },
+      "extension_seam_id": "last-name"
+    },
+    {
+      "id": "1-gap-reach",
+      "task_type": "功能开发",
+      "capability_family": "coverage",
+      "subject": "gap",
+      "state": "查询与缺口相交",
+      "invariant": "只有相关阻断缺口压制候选",
+      "observable": "计划中带相交证据",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/coverage.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/coverage.py"
+        ],
+        "functions": [
+          "covering"
+        ]
+      },
+      "extension_seam_id": "gap-reach"
+    },
+    {
+      "id": "1-path-change",
+      "task_type": "功能开发",
+      "capability_family": "drift",
+      "subject": "contrast",
+      "state": "两份证据同源可比",
+      "invariant": "路径事实与分配差分独立",
+      "observable": "新增、移除和修改逐路径呈现",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "extension_seam_id": "path-change"
+    },
+    {
+      "id": "1-bound-receipt",
+      "task_type": "功能开发",
+      "capability_family": "exports",
+      "subject": "receipt",
+      "state": "单范围交接",
+      "invariant": "审阅单携带组外部路径和采集身份",
+      "observable": "下载文件可独立检查该范围",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/exports.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/exports.py"
+        ],
+        "functions": [
+          "scope_receipt"
+        ]
+      },
+      "extension_seam_id": "bound-receipt"
+    },
+    {
+      "id": "1-same-wire",
+      "task_type": "功能开发",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "冻结证据导出并导入另一接收方",
+      "invariant": "历史身份跨接收方可复算",
+      "observable": "新目录得到原证据 ID",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "raw"
+        ]
+      },
+      "extension_seam_id": "same-wire"
+    },
+    {
+      "id": "3-same-device",
+      "task_type": "功能优化",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "设备边界",
+      "invariant": "跨设备条目保留边界但无子孙",
+      "observable": "设备边界缺口",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "3-descriptor",
+      "task_type": "功能优化",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "目录描述符就绪",
+      "invariant": "目录前后元数据矛盾时保留变化见证",
+      "observable": "changed 缺口",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "inodeatlas/directory.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/directory.py"
+        ],
+        "functions": [
+          "signature"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "3-truncation",
+      "task_type": "功能优化",
+      "capability_family": "scanner",
+      "subject": "gap",
+      "state": "扫描深度截断",
+      "invariant": "已观测目录可作为缺口前缀",
+      "observable": "depth_limit 与后代不出现",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "3-bounded-rows",
+      "task_type": "功能优化",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "扫描预算耗尽",
+      "invariant": "剩余范围用明确缺口表达",
+      "observable": "entry_limit 出现在被截断的目录",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "3-strict-tree",
+      "task_type": "功能优化",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "等待采集拓扑校验",
+      "invariant": "后代必须能追至同设备根",
+      "observable": "无根或父级不是目录则拒绝",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/topology.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/topology.py"
+        ],
+        "functions": [
+          "validate_tree"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "3-replayable-id",
+      "task_type": "功能优化",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "原文登记",
+      "invariant": "规范内容相同导出编号不变",
+      "observable": "重复提交 created 为 false",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "3-window",
+      "task_type": "功能优化",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "时间窗口有效",
+      "invariant": "起止时间按 UTC 统一解释",
+      "observable": "结束早于开始直接拒绝",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/capture.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/capture.py"
+        ],
+        "functions": [
+          "parse_capture"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "3-history",
+      "task_type": "功能优化",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "演示原子发布",
+      "invariant": "一份来源里可选旧与新证据",
+      "observable": "历史按结束时间显示",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      },
+      "workflow_ids": [
+        "demo"
+      ]
+    },
+    {
+      "id": "3-sparse",
+      "task_type": "功能优化",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "同目录读取逻辑与分配",
+      "invariant": "逻辑长可显著超过实际观察的分配",
+      "observable": "retained 的稀疏文件口径对照",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/footprint.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/footprint.py"
+        ],
+        "functions": [
+          "tally"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "3-smallest-observation",
+      "task_type": "功能优化",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "组证据冲突",
+      "invariant": "组以最小观测做分配展示",
+      "observable": "冲突计数单列、排他为零",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "build_book"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "3-branch-ranking",
+      "task_type": "功能优化",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "直接子目录浏览",
+      "invariant": "各子树各自判定排他",
+      "observable": "根据排他量排序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "inodeatlas/ranking.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/ranking.py"
+        ],
+        "functions": [
+          "rank_children"
+        ]
+      },
+      "workflow_ids": [
+        "rank"
+      ]
+    },
+    {
+      "id": "3-foreign-name",
+      "task_type": "功能优化",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "有未观测硬链接",
+      "invariant": "不能把差额当作已观察的真实路径",
+      "observable": "链接差额及全组证据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "group_evidence"
+        ]
+      },
+      "workflow_ids": [
+        "trace"
+      ]
+    },
+    {
+      "id": "3-neighbor-sets",
+      "task_type": "功能优化",
+      "capability_family": "coverage",
+      "subject": "selection",
+      "state": "重复与祖先范围重叠",
+      "invariant": "重叠不能抬高路径覆盖",
+      "observable": "输出规范选中范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scope.py"
+        ],
+        "functions": [
+          "normalize"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "3-last-name",
+      "task_type": "功能优化",
+      "capability_family": "reclaim",
+      "subject": "assessment",
+      "state": "多个分枝合选",
+      "invariant": "最后一个已知链接决定候选状态",
+      "observable": "联合范围候选大于部分范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/reclaim.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/reclaim.py"
+        ],
+        "functions": [
+          "estimate"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "3-gap-reach",
+      "task_type": "功能优化",
+      "capability_family": "coverage",
+      "subject": "gap",
+      "state": "查询与缺口相交",
+      "invariant": "只有相关阻断缺口压制候选",
+      "observable": "计划中带相交证据",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/coverage.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/coverage.py"
+        ],
+        "functions": [
+          "covering"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "3-path-change",
+      "task_type": "功能优化",
+      "capability_family": "drift",
+      "subject": "contrast",
+      "state": "两份证据同源可比",
+      "invariant": "路径事实与分配差分独立",
+      "observable": "新增、移除和修改逐路径呈现",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "3-uncertain-change",
+      "task_type": "功能优化",
+      "capability_family": "drift",
+      "subject": "gap",
+      "state": "单次存在缺口",
+      "invariant": "差分需带两侧证据信度",
+      "observable": "部分观测差分仍保留数字",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "3-bound-receipt",
+      "task_type": "功能优化",
+      "capability_family": "exports",
+      "subject": "receipt",
+      "state": "单范围交接",
+      "invariant": "审阅单携带组外部路径和采集身份",
+      "observable": "下载文件可独立检查该范围",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/exports.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/exports.py"
+        ],
+        "functions": [
+          "scope_receipt"
+        ]
+      },
+      "workflow_ids": [
+        "receipt"
+      ]
+    },
+    {
+      "id": "3-same-wire",
+      "task_type": "功能优化",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "冻结证据导出并导入另一接收方",
+      "invariant": "历史身份跨接收方可复算",
+      "observable": "新目录得到原证据 ID",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "raw"
+        ]
+      },
+      "workflow_ids": [
+        "transfer"
+      ]
+    },
+    {
+      "id": "2-same-device",
+      "task_type": "代码重构",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "设备边界",
+      "invariant": "跨设备条目保留边界但无子孙",
+      "observable": "设备边界缺口",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "2-descriptor",
+      "task_type": "代码重构",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "目录描述符就绪",
+      "invariant": "目录前后元数据矛盾时保留变化见证",
+      "observable": "changed 缺口",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "inodeatlas/directory.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/directory.py"
+        ],
+        "functions": [
+          "signature"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "2-truncation",
+      "task_type": "代码重构",
+      "capability_family": "scanner",
+      "subject": "gap",
+      "state": "扫描深度截断",
+      "invariant": "已观测目录可作为缺口前缀",
+      "observable": "depth_limit 与后代不出现",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "2-bounded-rows",
+      "task_type": "代码重构",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "扫描预算耗尽",
+      "invariant": "剩余范围用明确缺口表达",
+      "observable": "entry_limit 出现在被截断的目录",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "2-strict-tree",
+      "task_type": "代码重构",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "等待采集拓扑校验",
+      "invariant": "后代必须能追至同设备根",
+      "observable": "无根或父级不是目录则拒绝",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/topology.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/topology.py"
+        ],
+        "functions": [
+          "validate_tree"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "2-replayable-id",
+      "task_type": "代码重构",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "原文登记",
+      "invariant": "规范内容相同导出编号不变",
+      "observable": "重复提交 created 为 false",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "2-sparse",
+      "task_type": "代码重构",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "同目录读取逻辑与分配",
+      "invariant": "逻辑长可显著超过实际观察的分配",
+      "observable": "retained 的稀疏文件口径对照",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/footprint.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/footprint.py"
+        ],
+        "functions": [
+          "tally"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "2-smallest-observation",
+      "task_type": "代码重构",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "组证据冲突",
+      "invariant": "组以最小观测做分配展示",
+      "observable": "冲突计数单列、排他为零",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "build_book"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "2-branch-ranking",
+      "task_type": "代码重构",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "直接子目录浏览",
+      "invariant": "各子树各自判定排他",
+      "observable": "根据排他量排序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "inodeatlas/ranking.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/ranking.py"
+        ],
+        "functions": [
+          "rank_children"
+        ]
+      },
+      "workflow_ids": [
+        "rank"
+      ]
+    },
+    {
+      "id": "2-foreign-name",
+      "task_type": "代码重构",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "有未观测硬链接",
+      "invariant": "不能把差额当作已观察的真实路径",
+      "observable": "链接差额及全组证据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "group_evidence"
+        ]
+      },
+      "workflow_ids": [
+        "trace"
+      ]
+    },
+    {
+      "id": "2-neighbor-sets",
+      "task_type": "代码重构",
+      "capability_family": "coverage",
+      "subject": "selection",
+      "state": "重复与祖先范围重叠",
+      "invariant": "重叠不能抬高路径覆盖",
+      "observable": "输出规范选中范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scope.py"
+        ],
+        "functions": [
+          "normalize"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "2-last-name",
+      "task_type": "代码重构",
+      "capability_family": "reclaim",
+      "subject": "assessment",
+      "state": "多个分枝合选",
+      "invariant": "最后一个已知链接决定候选状态",
+      "observable": "联合范围候选大于部分范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/reclaim.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/reclaim.py"
+        ],
+        "functions": [
+          "estimate"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "2-gap-reach",
+      "task_type": "代码重构",
+      "capability_family": "coverage",
+      "subject": "gap",
+      "state": "查询与缺口相交",
+      "invariant": "只有相关阻断缺口压制候选",
+      "observable": "计划中带相交证据",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/coverage.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/coverage.py"
+        ],
+        "functions": [
+          "covering"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "2-path-change",
+      "task_type": "代码重构",
+      "capability_family": "drift",
+      "subject": "contrast",
+      "state": "两份证据同源可比",
+      "invariant": "路径事实与分配差分独立",
+      "observable": "新增、移除和修改逐路径呈现",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "2-bound-receipt",
+      "task_type": "代码重构",
+      "capability_family": "exports",
+      "subject": "receipt",
+      "state": "单范围交接",
+      "invariant": "审阅单携带组外部路径和采集身份",
+      "observable": "下载文件可独立检查该范围",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/exports.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/exports.py"
+        ],
+        "functions": [
+          "scope_receipt"
+        ]
+      },
+      "workflow_ids": [
+        "receipt"
+      ]
+    },
+    {
+      "id": "2-same-wire",
+      "task_type": "代码重构",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "冻结证据导出并导入另一接收方",
+      "invariant": "历史身份跨接收方可复算",
+      "observable": "新目录得到原证据 ID",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "raw"
+        ]
+      },
+      "workflow_ids": [
+        "transfer"
+      ]
+    },
+    {
+      "id": "4-same-device",
+      "task_type": "质量保障",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "设备边界",
+      "invariant": "跨设备条目保留边界但无子孙",
+      "observable": "设备边界缺口",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "4-descriptor",
+      "task_type": "质量保障",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "目录描述符就绪",
+      "invariant": "目录前后元数据矛盾时保留变化见证",
+      "observable": "changed 缺口",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "inodeatlas/directory.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/directory.py"
+        ],
+        "functions": [
+          "signature"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "4-truncation",
+      "task_type": "质量保障",
+      "capability_family": "scanner",
+      "subject": "gap",
+      "state": "扫描深度截断",
+      "invariant": "已观测目录可作为缺口前缀",
+      "observable": "depth_limit 与后代不出现",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "4-bounded-rows",
+      "task_type": "质量保障",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "扫描预算耗尽",
+      "invariant": "剩余范围用明确缺口表达",
+      "observable": "entry_limit 出现在被截断的目录",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "4-strict-tree",
+      "task_type": "质量保障",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "等待采集拓扑校验",
+      "invariant": "后代必须能追至同设备根",
+      "observable": "无根或父级不是目录则拒绝",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/topology.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/topology.py"
+        ],
+        "functions": [
+          "validate_tree"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "4-replayable-id",
+      "task_type": "质量保障",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "原文登记",
+      "invariant": "规范内容相同导出编号不变",
+      "observable": "重复提交 created 为 false",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "4-window",
+      "task_type": "质量保障",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "时间窗口有效",
+      "invariant": "起止时间按 UTC 统一解释",
+      "observable": "结束早于开始直接拒绝",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/capture.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/capture.py"
+        ],
+        "functions": [
+          "parse_capture"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "4-history",
+      "task_type": "质量保障",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "演示原子发布",
+      "invariant": "一份来源里可选旧与新证据",
+      "observable": "历史按结束时间显示",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      },
+      "workflow_ids": [
+        "demo"
+      ]
+    },
+    {
+      "id": "4-sparse",
+      "task_type": "质量保障",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "同目录读取逻辑与分配",
+      "invariant": "逻辑长可显著超过实际观察的分配",
+      "observable": "retained 的稀疏文件口径对照",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/footprint.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/footprint.py"
+        ],
+        "functions": [
+          "tally"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "4-smallest-observation",
+      "task_type": "质量保障",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "组证据冲突",
+      "invariant": "组以最小观测做分配展示",
+      "observable": "冲突计数单列、排他为零",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "build_book"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "4-branch-ranking",
+      "task_type": "质量保障",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "直接子目录浏览",
+      "invariant": "各子树各自判定排他",
+      "observable": "根据排他量排序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "inodeatlas/ranking.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/ranking.py"
+        ],
+        "functions": [
+          "rank_children"
+        ]
+      },
+      "workflow_ids": [
+        "rank"
+      ]
+    },
+    {
+      "id": "4-foreign-name",
+      "task_type": "质量保障",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "有未观测硬链接",
+      "invariant": "不能把差额当作已观察的真实路径",
+      "observable": "链接差额及全组证据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "group_evidence"
+        ]
+      },
+      "workflow_ids": [
+        "trace"
+      ]
+    },
+    {
+      "id": "4-neighbor-sets",
+      "task_type": "质量保障",
+      "capability_family": "coverage",
+      "subject": "selection",
+      "state": "重复与祖先范围重叠",
+      "invariant": "重叠不能抬高路径覆盖",
+      "observable": "输出规范选中范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scope.py"
+        ],
+        "functions": [
+          "normalize"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "4-last-name",
+      "task_type": "质量保障",
+      "capability_family": "reclaim",
+      "subject": "assessment",
+      "state": "多个分枝合选",
+      "invariant": "最后一个已知链接决定候选状态",
+      "observable": "联合范围候选大于部分范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/reclaim.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/reclaim.py"
+        ],
+        "functions": [
+          "estimate"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "4-gap-reach",
+      "task_type": "质量保障",
+      "capability_family": "coverage",
+      "subject": "gap",
+      "state": "查询与缺口相交",
+      "invariant": "只有相关阻断缺口压制候选",
+      "observable": "计划中带相交证据",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/coverage.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/coverage.py"
+        ],
+        "functions": [
+          "covering"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "4-path-change",
+      "task_type": "质量保障",
+      "capability_family": "drift",
+      "subject": "contrast",
+      "state": "两份证据同源可比",
+      "invariant": "路径事实与分配差分独立",
+      "observable": "新增、移除和修改逐路径呈现",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "4-uncertain-change",
+      "task_type": "质量保障",
+      "capability_family": "drift",
+      "subject": "gap",
+      "state": "单次存在缺口",
+      "invariant": "差分需带两侧证据信度",
+      "observable": "部分观测差分仍保留数字",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "4-bound-receipt",
+      "task_type": "质量保障",
+      "capability_family": "exports",
+      "subject": "receipt",
+      "state": "单范围交接",
+      "invariant": "审阅单携带组外部路径和采集身份",
+      "observable": "下载文件可独立检查该范围",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/exports.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/exports.py"
+        ],
+        "functions": [
+          "scope_receipt"
+        ]
+      },
+      "workflow_ids": [
+        "receipt"
+      ]
+    },
+    {
+      "id": "4-same-wire",
+      "task_type": "质量保障",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "冻结证据导出并导入另一接收方",
+      "invariant": "历史身份跨接收方可复算",
+      "observable": "新目录得到原证据 ID",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "raw"
+        ]
+      },
+      "workflow_ids": [
+        "transfer"
+      ]
+    },
+    {
+      "id": "5-same-device",
+      "task_type": "泛Agent需求",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "设备边界",
+      "invariant": "跨设备条目保留边界但无子孙",
+      "observable": "设备边界缺口",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "5-truncation",
+      "task_type": "泛Agent需求",
+      "capability_family": "scanner",
+      "subject": "gap",
+      "state": "扫描深度截断",
+      "invariant": "已观测目录可作为缺口前缀",
+      "observable": "depth_limit 与后代不出现",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "5-bounded-rows",
+      "task_type": "泛Agent需求",
+      "capability_family": "scanner",
+      "subject": "entry",
+      "state": "扫描预算耗尽",
+      "invariant": "剩余范围用明确缺口表达",
+      "observable": "entry_limit 出现在被截断的目录",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/scanner.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scanner.py"
+        ],
+        "functions": [
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "collect"
+      ]
+    },
+    {
+      "id": "5-replayable-id",
+      "task_type": "泛Agent需求",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "原文登记",
+      "invariant": "规范内容相同导出编号不变",
+      "observable": "重复提交 created 为 false",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "5-window",
+      "task_type": "泛Agent需求",
+      "capability_family": "evidence",
+      "subject": "capture",
+      "state": "时间窗口有效",
+      "invariant": "起止时间按 UTC 统一解释",
+      "observable": "结束早于开始直接拒绝",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/capture.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/capture.py"
+        ],
+        "functions": [
+          "parse_capture"
+        ]
+      },
+      "workflow_ids": [
+        "import"
+      ]
+    },
+    {
+      "id": "5-history",
+      "task_type": "泛Agent需求",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "演示原子发布",
+      "invariant": "一份来源里可选旧与新证据",
+      "observable": "历史按结束时间显示",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      },
+      "workflow_ids": [
+        "demo"
+      ]
+    },
+    {
+      "id": "5-sparse",
+      "task_type": "泛Agent需求",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "同目录读取逻辑与分配",
+      "invariant": "逻辑长可显著超过实际观察的分配",
+      "observable": "retained 的稀疏文件口径对照",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "inodeatlas/footprint.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/footprint.py"
+        ],
+        "functions": [
+          "tally"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "5-smallest-observation",
+      "task_type": "泛Agent需求",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "组证据冲突",
+      "invariant": "组以最小观测做分配展示",
+      "observable": "冲突计数单列、排他为零",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "build_book"
+        ]
+      },
+      "workflow_ids": [
+        "browse"
+      ]
+    },
+    {
+      "id": "5-branch-ranking",
+      "task_type": "泛Agent需求",
+      "capability_family": "metrics",
+      "subject": "metric",
+      "state": "直接子目录浏览",
+      "invariant": "各子树各自判定排他",
+      "observable": "根据排他量排序",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "inodeatlas/ranking.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/ranking.py"
+        ],
+        "functions": [
+          "rank_children"
+        ]
+      },
+      "workflow_ids": [
+        "rank"
+      ]
+    },
+    {
+      "id": "5-foreign-name",
+      "task_type": "泛Agent需求",
+      "capability_family": "inventory",
+      "subject": "group",
+      "state": "有未观测硬链接",
+      "invariant": "不能把差额当作已观察的真实路径",
+      "observable": "链接差额及全组证据",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "inodeatlas/inodebook.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/inodebook.py"
+        ],
+        "functions": [
+          "group_evidence"
+        ]
+      },
+      "workflow_ids": [
+        "trace"
+      ]
+    },
+    {
+      "id": "5-neighbor-sets",
+      "task_type": "泛Agent需求",
+      "capability_family": "coverage",
+      "subject": "selection",
+      "state": "重复与祖先范围重叠",
+      "invariant": "重叠不能抬高路径覆盖",
+      "observable": "输出规范选中范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/scope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/scope.py"
+        ],
+        "functions": [
+          "normalize"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "5-last-name",
+      "task_type": "泛Agent需求",
+      "capability_family": "reclaim",
+      "subject": "assessment",
+      "state": "多个分枝合选",
+      "invariant": "最后一个已知链接决定候选状态",
+      "observable": "联合范围候选大于部分范围",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "inodeatlas/reclaim.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/reclaim.py"
+        ],
+        "functions": [
+          "estimate"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "5-gap-reach",
+      "task_type": "泛Agent需求",
+      "capability_family": "coverage",
+      "subject": "gap",
+      "state": "查询与缺口相交",
+      "invariant": "只有相关阻断缺口压制候选",
+      "observable": "计划中带相交证据",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/coverage.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/coverage.py"
+        ],
+        "functions": [
+          "covering"
+        ]
+      },
+      "workflow_ids": [
+        "plan"
+      ]
+    },
+    {
+      "id": "5-path-change",
+      "task_type": "泛Agent需求",
+      "capability_family": "drift",
+      "subject": "contrast",
+      "state": "两份证据同源可比",
+      "invariant": "路径事实与分配差分独立",
+      "observable": "新增、移除和修改逐路径呈现",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "5-uncertain-change",
+      "task_type": "泛Agent需求",
+      "capability_family": "drift",
+      "subject": "gap",
+      "state": "单次存在缺口",
+      "invariant": "差分需带两侧证据信度",
+      "observable": "部分观测差分仍保留数字",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "inodeatlas/drift.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/drift.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      },
+      "workflow_ids": [
+        "contrast"
+      ]
+    },
+    {
+      "id": "5-bound-receipt",
+      "task_type": "泛Agent需求",
+      "capability_family": "exports",
+      "subject": "receipt",
+      "state": "单范围交接",
+      "invariant": "审阅单携带组外部路径和采集身份",
+      "observable": "下载文件可独立检查该范围",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/exports.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/exports.py"
+        ],
+        "functions": [
+          "scope_receipt"
+        ]
+      },
+      "workflow_ids": [
+        "receipt"
+      ]
+    },
+    {
+      "id": "5-same-wire",
+      "task_type": "泛Agent需求",
+      "capability_family": "catalog",
+      "subject": "capture",
+      "state": "冻结证据导出并导入另一接收方",
+      "invariant": "历史身份跨接收方可复算",
+      "observable": "新目录得到原证据 ID",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "inodeatlas/catalog.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "inodeatlas/catalog.py"
+        ],
+        "functions": [
+          "raw"
+        ]
+      },
+      "workflow_ids": [
+        "transfer"
+      ]
+    }
+  ]
+}
