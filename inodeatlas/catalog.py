@@ -13,14 +13,16 @@ class Catalog:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as conn, conn:
+            conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('CREATE TABLE IF NOT EXISTS captures ('
                          'id TEXT PRIMARY KEY, ended TEXT NOT NULL, summary BLOB NOT NULL, body BLOB NOT NULL)')
             conn.execute('CREATE INDEX IF NOT EXISTS capture_history ON captures(ended DESC, id)')
 
     @contextmanager
     def connection(self):
-        conn = sqlite3.connect(self.path, timeout=5)
+        conn = sqlite3.connect(self.path, timeout=10)
         try:
+            conn.execute('PRAGMA busy_timeout=10000')
             yield conn
         finally:
             conn.close()

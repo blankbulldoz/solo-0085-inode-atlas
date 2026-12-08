@@ -62,6 +62,15 @@
       "responsibility": "计算三种口径和各直接子目录的独立排序"
     },
     {
+      "id": "cabinet",
+      "paths": [
+        "inodeatlas/cabinet.py",
+        "inodeatlas/web/pages/cabinet.html",
+        "inodeatlas/web/static/cabinet.js"
+      ],
+      "responsibility": "机柜顺序切换的轻量摘要、直属机柜列表、跳转身份与归属核验负载"
+    },
+    {
       "id": "reclaim",
       "paths": [
         "inodeatlas/reclaim.py"
@@ -298,6 +307,27 @@
       "success": "接收方得到同一编号",
       "failure": "无效原文不得发布",
       "verification": "python3 -m inodeatlas.verify transfer"
+    },
+    {
+      "id": "cabinet",
+      "name": "机柜轻量切换",
+      "entry": "GET /api/cabinet 与 GET /api/cabinet-board",
+      "module_ids": [
+        "cabinet",
+        "metrics",
+        "coverage",
+        "desk",
+        "browser"
+      ],
+      "steps": [
+        "32 直属目录负载上做等价 16 次切换",
+        "摘要数字与完整详情逐字段一致并核验 20% 响应体预算",
+        "核验同名跨分区、前缀近邻、跨目录共享组与单目录缺口归属",
+        "并发导入与快速切换下的采集/目录身份守卫"
+      ],
+      "success": "轻量累计不超过完整详情的 20%，视图身份始终属于所选采集与目录",
+      "failure": "数字不一致、预算超标或过期响应渲染即失败",
+      "verification": "python3 -m inodeatlas.verify cabinet"
     }
   ],
   "complexity": {

@@ -40,11 +40,19 @@ export function options(select, choices, selected) {
   select.disabled = choices.length === 0;
 }
 
-const gaps = {device_boundary: '其他设备已跳过', unreadable: '读取失败', changed: '采集期间变化',
+export const gapLabels = {device_boundary: '其他设备已跳过', unreadable: '读取失败', changed: '采集期间变化',
   depth_limit: '达到深度上限', entry_limit: '达到条目上限', path_limit: '路径超过上限', directory_alias: '目录别名未重复采集'};
 
+export function gapLabel(code) {
+  return gapLabels[code] ?? code;
+}
+
+export function gapBlocking(code) {
+  return code !== 'device_boundary';
+}
+
 export function coverageText(result) {
-  const details = result.gaps.map(({path, code}) => `${path} · ${gaps[code] ?? code}`);
+  const details = result.gaps.map(({path, code}) => `${path} · ${gapLabel(code)}`);
   return [result.partial ? '部分观测' : '范围内无阻断缺口', ...details].join('  /  ');
 }
 

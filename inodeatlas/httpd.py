@@ -53,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         identity, scope = query.get('id', ''), query_path(query, 'scope', '.')
         if path == '/':
             self.reply(page(), 'text/html; charset=utf-8')
+        elif path == '/cabinet':
+            self.reply(page(), 'text/html; charset=utf-8')
         elif path in ASSETS:
             kind, contents = asset(path)
             self.reply(contents, kind)
@@ -60,6 +62,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(desk.catalog.history(include=query.get('include')))
         elif path == '/api/footprint':
             self.reply_json(desk.inspect(identity, scope))
+        elif path == '/api/cabinet-board':
+            self.reply_json(desk.cabinet_board(identity, query_path(query, 'root', '.')))
+        elif path in ('/api/cabinet', '/api/cabinet-summary'):
+            self.reply_json(desk.cabinet_view(identity, query_path(query, 'scope', '.')))
         elif path == '/api/trace':
             self.reply_json(desk.trace(identity, query_path(query, 'path')))
         elif path == '/api/contrast':

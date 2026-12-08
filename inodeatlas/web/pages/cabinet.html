@@ -1,0 +1,19 @@
+<section class="panel cabinet-panel" id="cabinet-panel" aria-labelledby="cabinet-title" hidden>
+  <div class="panel-head">
+    <div>
+      <h2 id="cabinet-title">机柜巡览 · 轻量切换</h2>
+      <p>按顺序点开机柜目录，这里只返回该目录的路径逻辑量、已观测去重分配、排他候选与覆盖缺口；不携带文件明细和整份导航。发现异常时可一键切回同一采集、同一目录的完整证据。</p>
+    </div>
+    <a id="cabinet-full-link" class="button secondary" href="#" hidden>在完整证据中打开此目录 ↗</a>
+  </div>
+  <div class="cabinet-identity" id="cabinet-identity" data-capture-id="" data-scope=""></div>
+  <div class="cabinet-rail" id="cabinet-rail" role="tablist" aria-label="机柜目录切换"></div>
+  <div class="metrics cabinet-metrics">
+    <div><span>逐路径逻辑量</span><strong id="cab-logical">—</strong></div>
+    <div><span>已观测分配量（同设备 inode 去重）</span><strong id="cab-allocated">—</strong></div>
+    <div><span>排他候选量</span><strong id="cab-exclusive">—</strong></div>
+  </div>
+  <p class="coverage" id="cab-coverage" aria-live="polite">正在准备机柜列表…</p>
+  <div class="cabinet-gaps" id="cab-gaps"></div>
+  <p class="cabinet-note" id="cab-note" aria-live="polite"></p>
+</section>

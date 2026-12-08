@@ -1,3 +1,4 @@
+from .cabinet import cabinet_board, cabinet_view
 from .drift import compare
 from .exports import scope_receipt
 from .footprint import tally
@@ -21,6 +22,14 @@ class SpaceDesk:
         root = inv.directory(scope)
         return {'footprint': tally(inv, root), 'children': rank_children(inv, root),
                 'directories': directory_list(inv), 'files': file_list(inv, root)}
+
+    def cabinet_board(self, identity, root):
+        inv = self.inventory(identity)
+        return cabinet_board(inv, identity, inv.directory(root))
+
+    def cabinet_view(self, identity, scope):
+        inv = self.inventory(identity)
+        return cabinet_view(inv, identity, inv.directory(scope))
 
     def trace(self, identity, path):
         return group_evidence(self.inventory(identity).group_at(path))
