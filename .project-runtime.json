@@ -49,6 +49,18 @@
     {
       "workflow_id": "transfer",
       "command": "python3 -m inodeatlas.verify transfer"
+    },
+    {
+      "workflow_id": "acceptance",
+      "command": "python3 -m inodeatlas.verify acceptance"
+    },
+    {
+      "workflow_id": "acceptance-evidence",
+      "command": "python3 -m inodeatlas.verify acceptance-evidence"
+    },
+    {
+      "workflow_id": "acceptance-web",
+      "command": "python3 -m inodeatlas.verify acceptance-web"
     }
   ]
 }

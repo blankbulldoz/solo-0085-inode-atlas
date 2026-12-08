@@ -1,5 +1,7 @@
+from .acceptance import acceptance, vault_from_catalog
 from .drift import compare
 from .exports import scope_receipt
+from .faults import Invalid
 from .footprint import tally
 from .index import Inventory
 from .inodebook import group_evidence
@@ -35,3 +37,9 @@ class SpaceDesk:
     def receipt(self, identity, scope):
         inv = self.inventory(identity)
         return scope_receipt(identity, inv, inv.directory(scope))
+
+    def accept(self, left_identity, right_identity):
+        if left_identity == right_identity:
+            raise Invalid('归档验收需要两份不同的采集身份')
+        return acceptance(vault_from_catalog(self.catalog, left_identity),
+                          vault_from_catalog(self.catalog, right_identity))

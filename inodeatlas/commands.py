@@ -1,9 +1,10 @@
 import argparse
 import sys
 
+from .acceptance import acceptance, vault_from_catalog, vault_from_file
 from .catalog import Catalog
 from .encoding import MAX_BODY, decode, encode
-from .faults import Invalid
+from .faults import Invalid, Missing
 from .httpd import DeskServer
 from .scanner import observe
 from .service import SpaceDesk
@@ -23,7 +24,17 @@ def parser():
     ingest = sub.add_parser('ingest', help='从文件导入采集')
     ingest.add_argument('file', metavar='证据文件')
     ingest.add_argument('--catalog', default='.inode-atlas/captures.sqlite3', help='采集目录数据库')
+    accept = sub.add_parser('accept', help='按相对名字验收两份归档副本的共享关系')
+    accept.add_argument('left', metavar='左侧采集')
+    accept.add_argument('right', metavar='右侧采集')
+    accept.add_argument('--catalog', help='参数按采集编号解释时使用的采集目录数据库')
     return command
+
+
+def _vault(argument, catalog):
+    if catalog is not None:
+        return vault_from_catalog(catalog, argument)
+    return vault_from_file(argument)
 
 
 def run(argv=None):
@@ -36,11 +47,15 @@ def run(argv=None):
             with open(args.file, 'rb') as evidence:
                 document = decode(evidence.read(MAX_BODY + 1))
             print(encode(Catalog(args.catalog).import_capture(document)).decode())
+        elif args.command == 'accept':
+            catalog = Catalog(args.catalog) if args.catalog else None
+            verdict = acceptance(_vault(args.left, catalog), _vault(args.right, catalog))
+            print(encode(verdict).decode())
         else:
             with DeskServer(args.port, SpaceDesk(Catalog(args.catalog))) as server:
                 print(f'盘迹已启动 · http://127.0.0.1:{server.server_port}', flush=True)
                 server.serve_forever()
-    except (Invalid, OSError, ValueError, OverflowError) as error:
+    except (Invalid, Missing, OSError, ValueError, OverflowError, RuntimeError) as error:
         print(f'无法完成操作：{error}', file=sys.stderr)
         return 1
     except KeyboardInterrupt:

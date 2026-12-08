@@ -82,6 +82,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/reclaim':
             document = record(read_document(self), 'id scopes')
             self.reply_json(desk.plan(document['id'], document['scopes']))
+        elif path == '/api/acceptance':
+            document = record(read_document(self), 'left right')
+            self.reply_json(desk.accept(document['left'], document['right']))
         else:
             raise Missing('找不到该操作')
 
