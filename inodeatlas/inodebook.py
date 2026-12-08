@@ -28,12 +28,16 @@ class Group:
         return len(self.members) > self.observed_nlink or any(e.file_facts != first for e in self.members[1:])
 
 
-def build_book(capture):
+def build_groups(entries, device):
     groups = defaultdict(list)
-    for entry in capture.entries:
-        if entry.kind == 'file' and entry.dev == capture.device:
+    for entry in entries:
+        if entry.kind == 'file' and entry.dev == device:
             groups[entry.identity].append(entry)
     return {identity: Group(tuple(entries)) for identity, entries in groups.items()}
+
+
+def build_book(capture):
+    return build_groups(capture.entries, capture.device)
 
 
 def group_evidence(group):

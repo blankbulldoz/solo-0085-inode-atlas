@@ -6,6 +6,7 @@ from pathlib import Path
 from .capture import parse_capture
 from .encoding import MAX_BODY, decode, encode, fingerprint
 from .faults import Missing, Invalid
+from .fields import now
 
 
 class Catalog:
@@ -16,6 +17,9 @@ class Catalog:
             conn.execute('CREATE TABLE IF NOT EXISTS captures ('
                          'id TEXT PRIMARY KEY, ended TEXT NOT NULL, summary BLOB NOT NULL, body BLOB NOT NULL)')
             conn.execute('CREATE INDEX IF NOT EXISTS capture_history ON captures(ended DESC, id)')
+            conn.execute('CREATE TABLE IF NOT EXISTS joint_results ('
+                         'id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, created TEXT NOT NULL, body BLOB NOT NULL)')
+            conn.execute('CREATE INDEX IF NOT EXISTS joint_history ON joint_results(created DESC, id)')
 
     @contextmanager
     def connection(self):
@@ -61,3 +65,34 @@ class Catalog:
                 if row:
                     rows.append(row)
             return [{'id': identity, **decode(data)} for identity, data in rows]
+
+    def publish_joint(self, core):
+        identity = fingerprint(encode(core))
+        body = encode({**core, 'id': identity})
+        with self.connection() as conn, conn:
+            cursor = conn.execute(
+                'INSERT OR IGNORE INTO joint_results (id, snapshot, created, body) VALUES (?, ?, ?, ?)',
+                (identity, core['snapshot'], now(), body))
+        return {'id': identity, 'created': bool(cursor.rowcount)}
+
+    def joint_raw(self, identity):
+        if not isinstance(identity, str) or not re.fullmatch(r'[0-9a-f]{64}', identity):
+            raise Invalid('联合试算单编号格式无效')
+        with self.connection() as conn:
+            row = conn.execute('SELECT body FROM joint_results WHERE id=?', (identity,)).fetchone()
+        if row is None:
+            raise Missing('找不到该联合试算单')
+        return row[0]
+
+    def joint_read(self, identity):
+        return decode(self.joint_raw(identity))
+
+    def joint_history(self, limit=100):
+        with self.connection() as conn:
+            rows = conn.execute(
+                'SELECT id, snapshot, created, body FROM joint_results ORDER BY created DESC, id LIMIT ?',
+                (limit,)).fetchall()
+        return [{'id': identity, 'snapshot': snapshot, 'created': created,
+                 'status': decode(body).get('status'), 'cleanable': decode(body).get('cleanable'),
+                 'candidate': decode(body).get('bytes', {}).get('candidate')}
+                for identity, snapshot, created, body in rows]

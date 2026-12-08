@@ -6,9 +6,10 @@
   <title>盘迹 · 文件系统空间工作台</title>
   <link rel="stylesheet" href="/ui.css">
   <script type="module" src="/desk.js"></script>
+  <script type="module" src="/joint.js"></script>
 </head>
 <body>
-  <header class="masthead"><div class="brand"><span class="mark" aria-hidden="true"></span><strong>盘迹</strong><span>文件系统空间工作台</span></div><a href="#contrast">采集差分 ↓</a></header>
+  <header class="masthead"><div class="brand"><span class="mark" aria-hidden="true"></span><strong>盘迹</strong><span>文件系统空间工作台</span></div><nav class="masthead-links"><a href="#joint-panel">跨区联合 ↓</a><a href="#contrast">采集差分 ↓</a></nav></header>
   <main>
     <section class="intake" aria-labelledby="intake-title">
       <div><h1 id="intake-title">采集证据</h1><label for="active">当前采集</label><select id="active"></select></div>
@@ -19,6 +20,7 @@
       <div class="workspace-grid">
         <!-- overview -->
         <!-- planning -->
+        <!-- joint -->
       </div>
       <!-- comparison -->
     </div>

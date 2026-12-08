@@ -1,0 +1,39 @@
+<section class="panel joint-panel" id="joint-panel" aria-labelledby="joint-title">
+  <div class="panel-head">
+    <div>
+      <h2 id="joint-title">跨分区联合试算</h2>
+      <p>同一只读快照的 stage 与 hold 两份分区采集，按卷上挂接范围平移到统一命名空间；跨区硬链接同组只计一次，每个名字可追原采集。</p>
+    </div>
+  </div>
+  <form id="joint-form" class="joint-form">
+    <label class="joint-snapshot-field">共同快照标识
+      <input id="joint-snapshot" maxlength="128" required placeholder="例如 snap-20261208-stage-hold" autocomplete="off">
+    </label>
+    <div class="joint-parts">
+      <fieldset>
+        <legend>分区一（如 stage）</legend>
+        <label>采集<select id="joint-c0"></select></label>
+        <label>挂接范围<input id="joint-m0" value="stage" maxlength="4096" required></label>
+      </fieldset>
+      <fieldset>
+        <legend>分区二（如 hold）</legend>
+        <label>采集<select id="joint-c1"></select></label>
+        <label>挂接范围<input id="joint-m1" value="hold" maxlength="4096" required></label>
+      </fieldset>
+    </div>
+    <div class="joint-actions">
+      <button type="submit">生成联合试算</button>
+      <span class="joint-hint">只读取已存档证据，不访问原卷；结果冻结为联合单。</span>
+    </div>
+  </form>
+  <div class="joint-reopen">
+    <label>重开已存档联合单
+      <select id="joint-records"><option value="">选择联合单…</option></select>
+    </label>
+    <button type="button" id="joint-open" class="secondary">重开</button>
+    <a id="joint-download" class="button secondary" href="#" hidden>下载联合单 ↗</a>
+  </div>
+  <div id="joint-output" class="joint-output" aria-live="polite">
+    <p class="welcome">选择同一快照的两份分区采集并填写挂接范围后生成联合试算。证据不足时会标明快照身份、覆盖缺口或观测冲突中的具体类别。</p>
+  </div>
+</section>

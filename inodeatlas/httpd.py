@@ -68,6 +68,13 @@ class Handler(BaseHTTPRequestHandler):
             self.attachment(desk.catalog.raw(identity), f'atlas-{identity[:12]}.json')
         elif path == '/api/receipt':
             self.attachment(desk.receipt(identity, scope), f'atlas-scope-{identity[:12]}.json')
+        elif path in ('/api/joint', '/api/reconcile'):
+            self.reply_json(desk.joint_get(query.get('id', '')))
+        elif path in ('/api/joints', '/api/reconciliations'):
+            self.reply_json(desk.joint_history())
+        elif path == '/api/joint-receipt':
+            joint_id = query.get('id', '')
+            self.attachment(desk.catalog.joint_raw(joint_id), f'atlas-joint-{joint_id[:12]}.json')
         else:
             raise Missing('找不到该页面或操作')
 
@@ -82,6 +89,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/reclaim':
             document = record(read_document(self), 'id scopes')
             self.reply_json(desk.plan(document['id'], document['scopes']))
+        elif path in ('/api/joint', '/api/reconcile'):
+            report, receipt = desk.joint_create(read_document(self))
+            self.reply_json(report, 201 if receipt['created'] else 200)
         else:
             raise Missing('找不到该操作')
 

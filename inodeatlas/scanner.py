@@ -7,15 +7,17 @@ from .coverage import Gap
 from .directory import fault_code, names, opened, signature
 from .encoding import MAX_BODY, encode
 from .faults import Invalid
-from .fields import integer, now, source_key
+from .fields import integer, now, snapshot_key, source_key
 from .observation import from_stat
 from .scope import join
 
 
-def observe(root, source, limit=MAX_ENTRIES, max_depth=96):
+def observe(root, source, limit=MAX_ENTRIES, max_depth=96, snapshot=None):
     source_key(source)
     integer(limit, '条目上限', 1, MAX_ENTRIES)
     integer(max_depth, '深度上限', 0, 96)
+    if snapshot is not None:
+        snapshot = snapshot_key(snapshot)
     root = Path(root).absolute()
     if root.is_symlink():
         raise Invalid('根目录不能是符号链接')
@@ -26,9 +28,11 @@ def observe(root, source, limit=MAX_ENTRIES, max_depth=96):
         scan = Walk(metadata.st_dev, limit, max_depth)
         scan.entries.append(from_stat('.', metadata))
         scan.visit(descriptor, '.', metadata, 0)
-    data = {'version': 1, 'source': source, 'root': str(root), 'device': scan.device,
-            'started': started, 'ended': now(), 'entries': list(map(asdict, scan.entries)),
-            'gaps': list(map(asdict, scan.gaps))}
+    data = {'version': 2 if snapshot is not None else 1, 'source': source, 'root': str(root),
+            'device': scan.device, 'started': started, 'ended': now(),
+            'entries': list(map(asdict, scan.entries)), 'gaps': list(map(asdict, scan.gaps))}
+    if snapshot is not None:
+        data['snapshot'] = snapshot
     if len(encode(data)) > MAX_BODY:
         raise Invalid('采集证据过大，请缩小目录范围或降低条目上限')
     return parse_capture(data)
