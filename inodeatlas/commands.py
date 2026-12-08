@@ -23,6 +23,9 @@ def parser():
     ingest = sub.add_parser('ingest', help='从文件导入采集')
     ingest.add_argument('file', metavar='证据文件')
     ingest.add_argument('--catalog', default='.inode-atlas/captures.sqlite3', help='采集目录数据库')
+    ingest_open = sub.add_parser('ingest-open', help='从文件导入打开文件观测清单')
+    ingest_open.add_argument('file', metavar='打开观测清单')
+    ingest_open.add_argument('--catalog', default='.inode-atlas/captures.sqlite3', help='采集目录数据库')
     return command
 
 
@@ -36,6 +39,10 @@ def run(argv=None):
             with open(args.file, 'rb') as evidence:
                 document = decode(evidence.read(MAX_BODY + 1))
             print(encode(Catalog(args.catalog).import_capture(document)).decode())
+        elif args.command == 'ingest-open':
+            with open(args.file, 'rb') as evidence:
+                document = decode(evidence.read(MAX_BODY + 1))
+            print(encode(Catalog(args.catalog).import_manifest(document)).decode())
         else:
             with DeskServer(args.port, SpaceDesk(Catalog(args.catalog))) as server:
                 print(f'盘迹已启动 · http://127.0.0.1:{server.server_port}', flush=True)

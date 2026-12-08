@@ -1,0 +1,10 @@
+<section class="panel reconcile" id="reconcile" aria-labelledby="reconcile-title">
+  <div class="panel-head"><div><h2 id="reconcile-title">打开引用对账</h2><p>把目录采集与同源、同挂载的打开文件观测清单核对。仍有名字的打开文件已计入目录用量，只有失去名字且仍被持有的分配单列。</p></div></div>
+  <form id="open-form" class="open-form">
+    <label>打开观测清单<select id="open-manifest"></select></label>
+    <label class="button secondary" for="open-file">导入打开清单<input type="file" id="open-file" accept="application/json,.json"></label>
+    <button type="submit">开始对账</button>
+    <a id="open-export" hidden>导出清单 ↗</a>
+  </form>
+  <div id="open-output" aria-live="polite"></div>
+</section>

@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from .catalog import Catalog
 from .httpd import DeskServer
+from .samples import open_manifest_sample
 from .service import SpaceDesk
 
 
@@ -80,6 +81,43 @@ def run_workflows(work):
             thread.join()
 
 
+def open_reconcile(server, capture_id, work):
+    manifest = open_manifest_sample().document()
+    receipt = request(server, '/api/manifests', body=manifest, status=201)
+    duplicate = request(server, '/api/manifests', body=manifest)
+    expect(duplicate == {**receipt, 'created': False} and len(request(server, '/api/manifests')) == 1,
+           '打开观测清单须幂等登记')
+    # 畸形清单：时间窗倒挂必须拒绝，且不产生历史。
+    broken = {**manifest, 'handles': [{**manifest['handles'][0],
+                                       'started': '2026-12-07T09:00:00+00:00',
+                                       'ended': '2026-12-07T08:00:00+00:00'}]}
+    request(server, '/api/manifests', body=broken, status=400)
+    # 来源不一致的清单必须在对账时拒绝。
+    foreign = {**manifest, 'source': 'atlas-other-host'}
+    foreign_receipt = request(server, '/api/manifests', body=foreign, status=201)
+    request(server, '/api/reconcile', query={'capture': capture_id, 'manifest': foreign_receipt['id']}, status=400)
+
+    result = request(server, '/api/reconcile', query={'capture': capture_id, 'manifest': receipt['id']})
+    expect(result['named_handles'] == 1, '有名字的打开句柄应定位到目录且不重复计量')
+    expect(result['bytes']['confirmed'] == '1048576', '确认孤儿分配量只计一次且取最小观测')
+    expect(result['review_reasons']['window_apart'] == 1, '错开的观测窗须保留可追原因')
+    expect(result['review_reasons']['inode_reuse'] == 2, '缺代次与事实矛盾须分别标 inode 复用待核')
+    confirmed = next(group for group in result['groups'] if group['status'] == 'confirmed')
+    expect(len(confirmed['holders']) == 2 and confirmed['holders'][0]['process'] == 'index-worker',
+           '同文件多持有者须归并，并按分配量给出联系顺序')
+    # 确认量与待核量不重叠：每个孤儿 inode 只出现一次。
+    identities = [group['inode'] for group in result['groups']]
+    expect(len(identities) == len(set(identities)), '同一 inode 不得重复计量')
+    code, exported = exchange(server, '/api/manifest-evidence', query={'id': receipt['id']})
+    out = work / 'open.json'
+    out.write_bytes(exported)
+    roundtrip = command_document([sys.executable, '-m', 'inodeatlas', 'ingest-open', str(out),
+                                  '--catalog', str(work / 'receiver.sqlite3')])
+    expect(code == 200 and roundtrip['id'] == receipt['id'], '打开清单导出后须在独立工作台恢复同一编号')
+    return {'confirmed': result['bytes']['confirmed'], 'review': result['bytes']['review'],
+            'reasons': result['review_reasons'], 'groups': len(result['groups'])}
+
+
 def web_flows(server, observed, work):
     receipt = request(server, '/api/captures', body=observed, status=201)
     duplicate = request(server, '/api/captures', body=observed)
@@ -127,6 +165,7 @@ def web_flows(server, observed, work):
                                  '--catalog', str(work / 'receiver.sqlite3')])
     expect(status == 200 and transfer['id'] == after and transfer['created'], '导出证据须在独立工作台恢复同一编号')
     yield 'transfer', transfer
+    yield 'reconcile', open_reconcile(server, after, work)
 
 
 def main(argv):

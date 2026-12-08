@@ -1,6 +1,7 @@
 import {endpoint, request} from '/requests.js';
 import {$, bytes, coverageText, exact, measure, node, options, row, table} from '/widgets.js';
 import {renderTrace, renderPlan} from '/link-table.js';
+import {mountReconcile} from '/reconcile.js';
 
 let captures = [];
 let revision = 0;
@@ -140,3 +141,4 @@ $('contrast-form').addEventListener('submit', async (event) => {
   } catch (error) { if (token === contrastRevision) report(error); }
 });
 refresh().catch(report);
+mountReconcile(() => $('active').value).catch(report);

@@ -49,6 +49,10 @@
     {
       "workflow_id": "transfer",
       "command": "python3 -m inodeatlas.verify transfer"
+    },
+    {
+      "workflow_id": "reconcile",
+      "command": "python3 -m inodeatlas.verify reconcile"
     }
   ]
 }

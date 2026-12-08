@@ -1,4 +1,5 @@
 from .capture import parse_capture
+from .handles import parse_manifest
 
 
 def item(path, inode, *, kind='file', links=1, size=0, blocks=0, changed=100, device=42):
@@ -31,3 +32,36 @@ def sample(day):
 
 def load_samples(catalog):
     return catalog.publish(sample(6), sample(7))
+
+
+def handle(process, pid, fd, ino, *, blocks, nlink=0, name=None, generation=None,
+           started='2026-12-07T02:00:05+00:00', ended='2026-12-07T02:00:25+00:00', device=42):
+    return {'process': process, 'pid': pid, 'fd': fd, 'dev': device, 'ino': ino, 'nlink': nlink,
+            'blocks': blocks, 'started': started, 'ended': ended, 'name': name, 'generation': generation}
+
+
+def open_manifest_sample():
+    """与 day=7 采集同源同挂载的打开观测，覆盖确认孤儿、复用待核、窗口错开、有名字持有者。"""
+    root = '/srv/atlas-demo'
+    handles = [
+        # 已确认孤儿：目录中无 ino 80 的名字，时间窗相交，带可靠代次标识，无阻断缺口牵连。
+        handle('index-worker', 310, '7', 80, blocks=2048, generation='gen-80-aa01'),
+        handle('index-worker', 310, '8', 80, blocks=2048, generation='gen-80-aa01'),
+        handle('rotator', 412, '3', 80, blocks=2048, generation='gen-80-aa01'),
+        # 复用待核：目录无 ino 81 的名字，但缺少代次标识，无法排除 inode 已被新文件复用。
+        handle('cache-sweeper', 528, '4', 81, blocks=1024),
+        # 窗口错开：孤儿 ino 82 的观测窗与采集窗不相交。
+        handle('nightly-job', 633, '5', 82, blocks=4096, generation='gen-82-bb02',
+               started='2026-12-07T03:10:00+00:00', ended='2026-12-07T03:20:00+00:00'),
+        # 仍有名字的打开文件：已计入目录用量，对账时不重复计量。
+        handle('video-mux', 741, '9', 75, blocks=86016, nlink=1, name=f'{root}/staging/window.dat'),
+        # 采集仍见同 inode 名字且块数对不上：疑似 inode 复用，列待核。
+        handle('video-mux', 741, '10', 72, blocks=999, nlink=0, name=None),
+    ]
+    return parse_manifest({'version': 1, 'source': 'atlas-training-host', 'root': root, 'device': 42,
+                           'started': '2026-12-07T02:00:00+00:00', 'ended': '2026-12-07T03:20:00+00:00',
+                           'handles': handles})
+
+
+def load_open_sample(catalog):
+    return catalog.publish_manifest(open_manifest_sample())

@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .encoding import encode
 from .faults import Invalid, Missing
 from .fields import record
-from .samples import load_samples
+from .samples import load_open_sample, load_samples
 from .transport import query_path, read_document, route
 from .webassets import ASSETS, asset, page
 
@@ -64,6 +64,13 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(desk.trace(identity, query_path(query, 'path')))
         elif path == '/api/contrast':
             self.reply_json(desk.contrast(query.get('before', ''), query.get('after', ''), scope))
+        elif path == '/api/manifests':
+            self.reply_json(desk.catalog.manifests())
+        elif path == '/api/reconcile':
+            self.reply_json(desk.reconcile(query.get('capture', ''), query.get('manifest', '')))
+        elif path == '/api/manifest-evidence':
+            self.attachment(desk.catalog.raw_manifest(query.get('id', '')),
+                            f'atlas-open-{query.get("id", "")[:12]}.json')
         elif path == '/api/evidence':
             self.attachment(desk.catalog.raw(identity), f'atlas-{identity[:12]}.json')
         elif path == '/api/receipt':
@@ -76,9 +83,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/captures':
             result = desk.catalog.import_capture(read_document(self))
             self.reply_json(result, 201 if result['created'] else 200)
+        elif path == '/api/manifests':
+            result = desk.catalog.import_manifest(read_document(self))
+            self.reply_json(result, 201 if result['created'] else 200)
         elif path == '/api/demo':
             record(read_document(self), '')
             self.reply_json(load_samples(desk.catalog))
+        elif path == '/api/demo-open':
+            record(read_document(self), '')
+            self.reply_json(load_open_sample(desk.catalog))
         elif path == '/api/reclaim':
             document = record(read_document(self), 'id scopes')
             self.reply_json(desk.plan(document['id'], document['scopes']))

@@ -6,6 +6,7 @@ from .inodebook import group_evidence
 from .paths import directory_list, file_list
 from .ranking import rank_children
 from .reclaim import estimate
+from .reconcile import reconcile
 from .scope import path_key
 
 
@@ -35,3 +36,8 @@ class SpaceDesk:
     def receipt(self, identity, scope):
         inv = self.inventory(identity)
         return scope_receipt(identity, inv, inv.directory(scope))
+
+    def reconcile(self, capture_id, manifest_id):
+        inv = self.inventory(capture_id)
+        manifest = self.catalog.read_manifest(manifest_id)
+        return reconcile(inv, manifest)
