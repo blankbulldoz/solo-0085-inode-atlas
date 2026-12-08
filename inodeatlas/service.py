@@ -3,6 +3,7 @@ from .exports import scope_receipt
 from .footprint import tally
 from .index import Inventory
 from .inodebook import group_evidence
+from .packs import build_pack
 from .paths import directory_list, file_list
 from .ranking import rank_children
 from .reclaim import estimate
@@ -31,6 +32,9 @@ class SpaceDesk:
 
     def contrast(self, before, after, scope):
         return compare(self.inventory(before), self.inventory(after), path_key(scope))
+
+    def pack(self, before, after):
+        return build_pack(self.catalog.read(before), self.catalog.read(after))
 
     def receipt(self, identity, scope):
         inv = self.inventory(identity)

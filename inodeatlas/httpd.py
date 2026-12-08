@@ -64,6 +64,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(desk.trace(identity, query_path(query, 'path')))
         elif path == '/api/contrast':
             self.reply_json(desk.contrast(query.get('before', ''), query.get('after', ''), scope))
+        elif path == '/api/pack':
+            self.attachment(desk.pack(query.get('before', ''), query.get('after', '')), 'atlas-pack.json')
         elif path == '/api/evidence':
             self.attachment(desk.catalog.raw(identity), f'atlas-{identity[:12]}.json')
         elif path == '/api/receipt':
@@ -74,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
     def post_route(self, path, query):
         desk = self.server.desk
         if path == '/api/captures':
-            result = desk.catalog.import_capture(read_document(self))
+            result = desk.catalog.import_document(read_document(self))
             self.reply_json(result, 201 if result['created'] else 200)
         elif path == '/api/demo':
             record(read_document(self), '')

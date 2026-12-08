@@ -12,6 +12,7 @@ let contrastRevision = 0;
 function notice(text = '') { $('notice').textContent = text; }
 function report(error) { notice(error instanceof Error ? error.message : String(error)); }
 function label(capture) { return `${capture.source} · ${capture.ended.slice(0, 10)} ${capture.ended.slice(11, 19)} UTC · ${capture.id.slice(0, 7)}`; }
+function syncPack() { $('pack').href = endpoint('/api/pack', {before: $('before').value, after: $('after').value}); }
 
 async function refresh(selected) {
   captures = await request('/api/captures', selected ? {query: {include: selected}} : {});
@@ -19,6 +20,7 @@ async function refresh(selected) {
   options($('active'), choices, selected);
   options($('before'), choices, choices.at(1)?.[0]);
   options($('after'), choices, selected);
+  syncPack();
   $('welcome').hidden = Boolean(captures.length);
   if (captures.length) await openCapture();
 }
@@ -119,6 +121,7 @@ $('plan-form').addEventListener('submit', async (event) => {
 });
 $('contrast-form').addEventListener('input', () => {
   contrastRevision++;
+  syncPack();
   $('contrast-output').replaceChildren();
 });
 $('contrast-form').addEventListener('submit', async (event) => {

@@ -109,7 +109,7 @@ def web_flows(server, observed, work):
     yield 'trace', trace
     plan = request(server, '/api/reclaim', body={'id': after, 'scopes': ['staging', 'retained', 'retained/week-48']})
     lone = request(server, '/api/reclaim', body={'id': after, 'scopes': ['staging']})
-    expect(plan['bytes']['candidate'] == '88080384' and lone['bytes']['retained'] == '16777216',
+    expect(plan['bytes']['candidate'] == '100663296' and lone['bytes']['retained'] == '26214400',
            '联合选择须识别跨目录的最后一组链接')
     expect(len(plan['roots']) == 2, '重叠范围须归并')
     yield 'plan', plan['bytes']
@@ -127,6 +127,99 @@ def web_flows(server, observed, work):
                                  '--catalog', str(work / 'receiver.sqlite3')])
     expect(status == 200 and transfer['id'] == after and transfer['created'], '导出证据须在独立工作台恢复同一编号')
     yield 'transfer', transfer
+    yield from pack_flows(server, work, before, after)
+
+
+def pack_flows(server, work, before, after):
+    status, raw_before = exchange(server, '/api/evidence', query={'id': before})
+    _, raw_after = exchange(server, '/api/evidence', query={'id': after})
+    expect(status == 200, '原始导出正文须可用')
+    originals = [json.loads(raw_before), json.loads(raw_after)]
+    status, pack = exchange(server, '/api/pack', query={'before': before, 'after': after})
+    expect(status == 200, '脱敏对照包须可下载')
+    budget = len(raw_before) + len(raw_after) + 1024
+    expect(len(pack) <= budget, '脱敏对照包不得比两份原始导出正文累计多 1 KiB')
+    document = json.loads(pack)
+    expect(document['kind'] == 'atlas-contrast-pack' and len(document['captures']) == 2, '对照包须携带两份采集')
+    text = pack.decode()
+    sensitive = {doc['source'] for doc in originals} | {doc['root'] for doc in originals}
+    sensitive |= {part for doc in originals for entry in doc['entries']
+                  for part in entry['path'].split('/') if part != '.'}
+    sensitive |= {part for doc in originals for gap in doc['gaps'] for part in gap['path'].split('/') if part != '.'}
+    leaked = [word for word in sensitive if json.dumps(word, ensure_ascii=True)[1:-1] in text]
+    expect(not leaked, f'对照包不得出现原机器标识、原根路径或原路径组件：{leaked}')
+    for aliased, original in zip(document['captures'], originals):
+        paths = [entry['path'] for entry in aliased['entries']]
+        expect(len(paths) == len(set(paths)) == len(original['entries']), '化名后路径须一一对应且保持可比')
+    groups = {}
+    for entry in document['captures'][1]['entries']:
+        if entry['kind'] == 'file':
+            groups.setdefault((entry['dev'], entry['ino']), []).append(entry)
+    shared = [entries for entries in groups.values() if len(entries) == 2 and entries[0]['nlink'] == 2
+              and len({entry['path'].rpartition('/')[0] for entry in entries}) == 2]
+    expect(len(shared) == 1, '对照包须保留跨两目录的共同组')
+    common_path = shared[0][0]['path']
+    second = document['captures'][1]['entries']
+    staging_alias = next(path for path in {entry['path'] for entry in second if entry['kind'] == 'directory'}
+                         if sum(1 for entry in second
+                                if entry['kind'] == 'file' and entry['path'].rpartition('/')[0] == path) == 6)
+    wants = {identity: {'footprint': request(server, '/api/footprint', query={'id': identity})['footprint'],
+                        'plan': request(server, '/api/reclaim', body={'id': identity, 'scopes': ['.']})}
+             for identity in (before, after)}
+    want_drift = request(server, '/api/contrast', query={'before': before, 'after': after})
+    want_staging = request(server, '/api/footprint', query={'id': after, 'scope': 'staging'})['footprint']
+    with DeskServer(0, SpaceDesk(Catalog(work / 'review.sqlite3'))) as receiver:
+        thread = Thread(target=receiver.serve_forever, daemon=True)
+        thread.start()
+        try:
+            first = request(receiver, '/api/captures', body=document, status=201)
+            expect(first['created'] and len(first['captures']) == 2
+                   and all(row['created'] for row in first['captures']), '空工作台须接收对照包的两份证据')
+            again = request(receiver, '/api/captures', body=document)
+            expect(not again['created'] and len(request(receiver, '/api/captures')) == 2, '重复接收不得新增证据条目')
+            twin = dict(zip((before, after), (row['id'] for row in first['captures'])))
+            for original, alias in twin.items():
+                want, got = wants[original]['footprint'], request(receiver, '/api/footprint', query={'id': alias})['footprint']
+                expect(all(got[key] == want[key] for key in
+                           ('paths', 'groups', 'logical', 'allocated', 'exclusive', 'conflicts', 'partial'))
+                       and len(got['gaps']) == len(want['gaps']), '接收端复算的范围内逻辑量与覆盖须一致')
+                want, got = wants[original]['plan'], request(receiver, '/api/reclaim', body={'id': alias, 'scopes': ['.']})
+                expect(got['bytes'] == want['bytes'] and got['partial'] == want['partial']
+                       and len(got['groups']) == len(want['groups']), '接收端复算的排他试算须一致')
+            got_drift = request(receiver, '/api/contrast', query={'before': twin[before], 'after': twin[after]})
+            expect(got_drift['delta'] == want_drift['delta'] and got_drift['partial'] == want_drift['partial']
+                   and len(got_drift['changes']) == len(want_drift['changes']), '接收端复算的分配差与路径变化须一致')
+            trace = request(receiver, '/api/trace', query={'id': twin[after], 'path': common_path})
+            expect(len(trace['paths']) == 2 and trace['unseen_links'] == '0' and not trace['conflict']
+                   and trace['allocated'] == '9437184'
+                   and len({path.rpartition('/')[0] for path in trace['paths']}) == 2, '共同组须在接收端完整可追')
+            got_scope = request(receiver, '/api/footprint', query={'id': twin[after], 'scope': staging_alias})
+            expect(len(got_scope['files']) == 6 and len(set(got_scope['files'])) == 6,
+                   '两个 Unicode 名字须保持可区分')
+            expect(all(got_scope['footprint'][key] == want_staging[key]
+                       for key in ('logical', 'allocated', 'exclusive', 'partial')), '子目录口径须一致')
+        finally:
+            receiver.shutdown()
+            thread.join()
+    extra = json.loads(raw_after)
+    extra['started'], extra['ended'] = '2026-12-08T02:00:00Z', '2026-12-08T02:00:30Z'
+    posted = request(server, '/api/captures', body=extra, status=201)
+    expect(posted['created'], '同来源的新采集须可登记')
+    status, repeat = exchange(server, '/api/pack', query={'before': before, 'after': after})
+    expect(status == 200 and repeat == pack, '同来源新采集不得改变已选对照包')
+    expect(request(server, '/api/contrast', query={'before': before, 'after': after}) == want_drift,
+           '已选原件的对照结果不得更换')
+    with DeskServer(0, SpaceDesk(Catalog(work / 'review.sqlite3'))) as restarted:
+        thread = Thread(target=restarted.serve_forever, daemon=True)
+        thread.start()
+        try:
+            again = request(restarted, '/api/captures', body=document)
+            expect(not again['created'] and len(request(restarted, '/api/captures')) == 2,
+                   '接收端重启后重复接收不得新增证据条目')
+        finally:
+            restarted.shutdown()
+            thread.join()
+    yield 'pack', {'bytes': len(pack), 'budget': budget, 'captures': len(first['captures'])}
 
 
 def main(argv):

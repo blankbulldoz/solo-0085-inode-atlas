@@ -35,7 +35,7 @@ def run(argv=None):
         elif args.command == 'ingest':
             with open(args.file, 'rb') as evidence:
                 document = decode(evidence.read(MAX_BODY + 1))
-            print(encode(Catalog(args.catalog).import_capture(document)).decode())
+            print(encode(Catalog(args.catalog).import_document(document)).decode())
         else:
             with DeskServer(args.port, SpaceDesk(Catalog(args.catalog))) as server:
                 print(f'盘迹已启动 · http://127.0.0.1:{server.server_port}', flush=True)

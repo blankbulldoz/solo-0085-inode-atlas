@@ -6,6 +6,7 @@ from pathlib import Path
 from .capture import parse_capture
 from .encoding import MAX_BODY, decode, encode, fingerprint
 from .faults import Missing, Invalid
+from .packs import is_pack, parse_pack
 
 
 class Catalog:
@@ -27,6 +28,13 @@ class Catalog:
 
     def import_capture(self, document):
         return self.publish(parse_capture(document))[0]
+
+    def import_document(self, document):
+        if is_pack(document):
+            receipts = self.publish(*parse_pack(document))
+            return {'id': receipts[-1]['id'], 'captures': receipts,
+                    'created': any(receipt['created'] for receipt in receipts)}
+        return self.import_capture(document)
 
     def publish(self, *captures):
         receipts = []

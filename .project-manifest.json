@@ -83,6 +83,13 @@
       "responsibility": "组装范围的可携带审阅证据"
     },
     {
+      "id": "packs",
+      "paths": [
+        "inodeatlas/packs.py"
+      ],
+      "responsibility": "用确定性一致化名打包同卷两份采集，并验证回流的脱敏对照包"
+    },
+    {
       "id": "examples",
       "paths": [
         "inodeatlas/samples.py"
@@ -298,6 +305,25 @@
       "success": "接收方得到同一编号",
       "failure": "无效原文不得发布",
       "verification": "python3 -m inodeatlas.verify transfer"
+    },
+    {
+      "id": "pack",
+      "name": "脱敏对照交接",
+      "entry": "GET /api/pack 后由接收端 POST /api/captures 或 ingest",
+      "module_ids": [
+        "desk",
+        "packs",
+        "catalog",
+        "evidence"
+      ],
+      "steps": [
+        "按选定编号读取两份同卷采集",
+        "一致化名并打包为单份 JSON",
+        "空工作台接收并复算对照"
+      ],
+      "success": "复算口径与原工作台一致，重复接收不新增历史",
+      "failure": "来源不同或顺序颠倒拒绝打包，畸形对照包拒绝且历史不变",
+      "verification": "python3 -m inodeatlas.verify pack"
     }
   ],
   "complexity": {
